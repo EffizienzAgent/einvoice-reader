@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from lxml import etree
 
 from einvoice_reader import __version__
-from einvoice_reader.detect import FormatInfo, detect
+from einvoice_reader.detect import FormatInfo, detect, is_legacy
 from einvoice_reader.errors import ReadError, ServiceBusy
 from einvoice_reader.isolation import PoolCrashed, PoolTimeout, PoolUnavailable, WorkerPool
 from einvoice_reader.loading import canonical_xml, load
@@ -11,6 +11,11 @@ from einvoice_reader.mapping import map_invoice
 from einvoice_reader.model import FormatOut, Invoice, Message, Meta, Result, Validation
 from einvoice_reader.schematron import SchematronRunner
 from einvoice_reader.validation import finish_validation, xsd_messages
+
+LEGACY_WARNING = (
+    "ZUGFeRD 1.0 is a legacy format that predates EN 16931: it is not an e-invoice under "
+    "German law and is not validated"
+)
 
 
 @dataclass
@@ -48,6 +53,8 @@ def parse_document(data: bytes, validate: bool) -> Parsed:
 def _parse_document(data: bytes, validate: bool) -> Parsed:
     source = load(data)
     fmt = detect(source)
+    legacy = is_legacy(fmt)
+    validate = validate and not legacy
     try:
         invoice, warnings = map_invoice(source, fmt)
     except MemoryError:
@@ -55,6 +62,8 @@ def _parse_document(data: bytes, validate: bool) -> Parsed:
     except Exception as e:
         format_out = FormatOut.from_info(fmt).model_dump(by_alias=True)
         raise ReadError("READ_FAILED", f"Could not read invoice: {e}", format_out) from e
+    if legacy:
+        warnings.append(LEGACY_WARNING)
     return Parsed(
         format=fmt,
         invoice=invoice,
@@ -90,7 +99,9 @@ def read_invoice(
             raise ServiceBusy from e
     validation = Validation(performed=False)
     warnings = parsed.warnings
-    if validate and runner is not None:
+    if is_legacy(parsed.format):
+        validation = Validation(performed=False, is_e_invoice=False)
+    elif validate and runner is not None:
         validation, validation_warnings = finish_validation(
             parsed.format, parsed.xsd, parsed.canonical, runner
         )

@@ -5,6 +5,7 @@ A small, self-hosted HTTP service that reads incoming German and European e-invo
 - ZUGFeRD 2.x / Factur-X PDFs (CII XML embedded in a PDF/A-3), all profiles from MINIMUM to EXTENDED
 - XRechnung 3.x as CII or UBL XML (Invoice and CreditNote)
 - Plain EN 16931 CII or UBL XML
+- ZUGFeRD 1.0 (BASIC, COMFORT, EXTENDED) as PDF or XML, read only: see [ZUGFeRD 1.0](#zugferd-10)
 
 Amounts come straight from the XML and are never recalculated. Validation uses the official rule sets: XSD, the KoSIT validator configuration for XRechnung and EN 16931 (same scenarios and severity overrides as the official KoSIT validator), and the Factur-X Schematron per profile.
 
@@ -57,7 +58,7 @@ Responses:
 |---|---|---|
 | `NO_EMBEDDED_XML` | Not an e-invoice: a PDF without invoice XML, an image, an Office file, HTML, a scan, XML that is not an invoice | Send to OCR |
 | `MALFORMED_PDF` | The PDF cannot be opened | Send to OCR |
-| `UNSUPPORTED_FORMAT` | An e-invoice family document this service does not read: ZUGFeRD 1.0, Order-X, other UBL documents | Manual check |
+| `UNSUPPORTED_FORMAT` | An e-invoice family document this service does not read: Order-X, other UBL documents | Manual check |
 | `MALFORMED_XML` | An XML invoice that is not well-formed or contains a DOCTYPE | Ask the supplier for a corrected file |
 | `READ_FAILED` | A recognised CII/UBL invoice that could not be mapped | Manual check |
 | `EMPTY_FILE` | The file is empty, or the multipart body has no `file` field | Check the upload |
@@ -101,6 +102,15 @@ Things to know when you book from this data:
 - **Sub-lines:** lines with a `parentLineId` are sub-lines (ZUGFeRD EXTENDED, XRechnung extension CII). Do not add them on top of their parent, and never sum lines with `lineStatusReasonCode` `INFORMATION`; use `totals` for amounts. UBL `SubInvoiceLine`s are not listed (a warning says so).
 - **Booking references:** `buyerAccountingReference` (BT-19), `invoicedObjectIdentifier` (BT-18, e.g. a VIN or contract), and per line `accountingReference`, `objectIdentifier`, `attributes` and `classifications`.
 - **`warnings`** lists everything the reader had to repair or ignore: unreadable dates, repeated fields, invalid currency codes, a second invoice XML in the PDF, `BT-115` not matching the other totals.
+
+## ZUGFeRD 1.0
+
+ZUGFeRD 1.0 (2014, root `CrossIndustryDocument`) predates EN 16931 and was replaced by ZUGFeRD 2.x / Factur-X. It is not an e-invoice under German law, but it still turns up in older invoices and archives, so the service reads it into the same result document:
+
+- `format.standard` is `ZUGFeRD`, `format.version` is `1.0`, `format.profile` is `BASIC`, `COMFORT` or `EXTENDED`.
+- It is never validated: there are no official EN 16931 rules for it. `validation.performed` is `false`, `valid` is `null` and `isEInvoice` is `false`, and a warning says so.
+- EXTENDED line items that carry only a note and no product are left out of `lines`, with a warning.
+- If a PDF carries both a ZUGFeRD 1.0 and a current invoice XML, the current one is used.
 
 ## Using it from n8n
 

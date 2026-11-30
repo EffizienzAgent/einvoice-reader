@@ -60,6 +60,24 @@ def test_validate_false(client, xrechnung_cii):
     assert response.json()["validation"]["performed"] is False
 
 
+def test_zugferd1_pdf_is_read_but_not_validated(client):
+    pdf = pdf_with({"ZUGFeRD-invoice.xml": fixture("mustang/zugferd1_basic.xml")})
+    response = post_file(client, pdf, "invoice.pdf")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["format"]["standard"] == "ZUGFeRD"
+    assert body["format"]["version"] == "1.0"
+    assert body["invoice"]["number"] == "RE-20170509/505"
+    assert body["validation"] == {
+        "performed": False,
+        "valid": None,
+        "isEInvoice": False,
+        "ruleSets": [],
+        "messages": [],
+    }
+    assert "<rsm:CrossIndustryDocument" in body["xml"]
+
+
 def test_invalid_still_200(client):
     response = post_file(client, fixture("own/broken_ubl_no_issue_date.xml"))
     assert response.status_code == 200
@@ -73,9 +91,7 @@ def test_invalid_still_200(client):
         (b"", "EMPTY_FILE"),
         (b"<a>", "NO_EMBEDDED_XML"),
         (b'<?xml version="1.0"?><a>', "MALFORMED_XML"),
-        ("own/zugferd1.xml", "UNSUPPORTED_FORMAT"),
         ("own/order_x.xml", "UNSUPPORTED_FORMAT"),
-        (pdf_with({"ZUGFeRD-invoice.xml": fixture("own/zugferd1.xml")}), "UNSUPPORTED_FORMAT"),
         (pdf_with({"order-x.xml": fixture("own/order_x.xml")}), "UNSUPPORTED_FORMAT"),
     ],
 )
