@@ -1,5 +1,5 @@
 import pytest
-from conftest import fixture
+from conftest import fixture, pdf_with
 
 from einvoice_reader.detect import detect
 from einvoice_reader.errors import ReadError
@@ -62,11 +62,23 @@ def test_xrechnung_inside_pdf_stays_xrechnung():
     assert fmt.container == "PDF"
 
 
-@pytest.mark.parametrize("name", ["own/zugferd1.xml"])
+@pytest.mark.parametrize("name", ["own/zugferd1.xml", "own/order_x.xml"])
 def test_unsupported(name):
     with pytest.raises(ReadError) as excinfo:
         detect_bytes(fixture(name))
     assert excinfo.value.code == "UNSUPPORTED_FORMAT"
+    assert excinfo.value.format == {"container": "XML"}
+
+
+@pytest.mark.parametrize(
+    ("name", "fixture_name"),
+    [("ZUGFeRD-invoice.xml", "own/zugferd1.xml"), ("order-x.xml", "own/order_x.xml")],
+)
+def test_unsupported_inside_pdf(name, fixture_name):
+    with pytest.raises(ReadError) as excinfo:
+        detect_bytes(pdf_with({name: fixture(fixture_name)}))
+    assert excinfo.value.code == "UNSUPPORTED_FORMAT"
+    assert excinfo.value.format == {"container": "PDF"}
 
 
 @pytest.mark.parametrize(

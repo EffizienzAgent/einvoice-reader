@@ -17,7 +17,12 @@ INVOICE_ROOTS = {
     "{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote": "UBL-CreditNote",
 }
 
-INVOICE_MARKERS = (b"CrossIndustryInvoice", b"urn:oasis:names:specification:ubl")
+E_INVOICE_NAMESPACES = (
+    "urn:un:unece:uncefact:",
+    "urn:oasis:names:specification:ubl:",
+    "urn:ferd:",
+)
+INVOICE_MARKERS = (b"CrossIndustryInvoice", *(ns.encode() for ns in E_INVOICE_NAMESPACES))
 _BOM = b"\xef\xbb\xbf"
 _UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
 KNOWN_NAMES = {"factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"}
@@ -139,7 +144,11 @@ def _load_pdf_limited(data: bytes) -> Source:
     except Exception as e:
         raise ReadError("NO_EMBEDDED_XML", f"PDF attachments are not readable: {e}") from e
 
-    found, broken = _find_invoice_xml(embedded)
+    found, unsupported, broken = _find_invoice_xml(embedded)
+    if not found and unsupported:
+        # Hand an e-invoice family document (ZUGFeRD 1.0, Order-X, ...) on to detection,
+        # which reports UNSUPPORTED_FORMAT instead of NO_EMBEDDED_XML.
+        found = unsupported[:1]
     if not found:
         detail = f"; {', '.join(broken)} could not be parsed" if broken else ""
         raise ReadError("NO_EMBEDDED_XML", f"The PDF contains no e-invoice XML{detail}")
@@ -169,10 +178,19 @@ def _is_minimal_profile(root: etree._Element) -> bool:
     return "minimum" in value or "basicwl" in value
 
 
-def _find_invoice_xml(embedded: list) -> tuple[list[tuple[str, bytes, bool]], list[str]]:
-    """Candidate invoices as (name, bytes, is_minimal); parsed trees are not kept."""
+def _is_e_invoice_family(root: etree._Element) -> bool:
+    return (etree.QName(root).namespace or "").startswith(E_INVOICE_NAMESPACES)
+
+
+Candidate = tuple[str, bytes, bool]
+
+
+def _find_invoice_xml(embedded: list) -> tuple[list[Candidate], list[Candidate], list[str]]:
+    """Supported invoices and other e-invoice family documents as (name, bytes, is_minimal),
+    plus the names of known invoice attachments that could not be parsed.
+    Parsed trees are not kept."""
     ordered = sorted(embedded, key=lambda e: (e.name or "").lower() not in KNOWN_NAMES)
-    found, broken, budget = [], [], MAX_ATTACHMENT_BUDGET
+    found, unsupported, broken, budget = [], [], [], MAX_ATTACHMENT_BUDGET
     for attachment in ordered:
         if budget <= 0:
             break
@@ -193,8 +211,10 @@ def _find_invoice_xml(embedded: list) -> tuple[list[tuple[str, bytes, bool]], li
             continue
         if root.tag in INVOICE_ROOTS:
             found.append((attachment.name, xml, _is_minimal_profile(root)))
+        elif _is_e_invoice_family(root):
+            unsupported.append((attachment.name, xml, False))
         del root
-    return found, broken
+    return found, unsupported, broken
 
 
 def _read_xmp(reader: PdfReader) -> etree._Element | None:
