@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/EffizienzAgent/einvoice-reader/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### Features
+
+* read ZUGFeRD 1.0 invoices (CrossIndustryDocument) ([#9](https://github.com/EffizienzAgent/einvoice-reader/issues/9)) ([b8f351e](https://github.com/EffizienzAgent/einvoice-reader/commit/b8f351ebdc13717332f51daa861de38ac6435a9e)), closes [#6](https://github.com/EffizienzAgent/einvoice-reader/issues/6)
+
+
+### Bug Fixes
+
+* report embedded ZUGFeRD 1.0 and Order-X XML as UNSUPPORTED_FORMAT ([#7](https://github.com/EffizienzAgent/einvoice-reader/issues/7)) ([cc0c3a8](https://github.com/EffizienzAgent/einvoice-reader/commit/cc0c3a8eb26408319f6e5a26c30eff3d3fdea788)), closes [#5](https://github.com/EffizienzAgent/einvoice-reader/issues/5)
+
 ## [0.2.0](https://github.com/EffizienzAgent/einvoice-reader/compare/v0.1.1...v0.2.0) (2026-10-26)
 
 
