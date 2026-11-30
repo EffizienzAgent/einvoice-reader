@@ -6,13 +6,8 @@ import facturx
 from lxml import etree
 
 from einvoice_reader.errors import ReadError
-from einvoice_reader.loading import INVOICE_ROOTS, Source
+from einvoice_reader.loading import E_INVOICE_NAMESPACES, INVOICE_ROOTS, Source
 
-E_INVOICE_NAMESPACES = (
-    "urn:un:unece:uncefact:",
-    "urn:oasis:names:specification:ubl:",
-    "urn:ferd:",
-)
 XMP_NAMESPACES = {
     "urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#": "Factur-X",
     "urn:zugferd:pdfa:CrossIndustryDocument:invoice:2p0#": "ZUGFeRD",

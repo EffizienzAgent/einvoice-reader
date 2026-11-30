@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rsm:SCRDMCCBDACIOMessageStructure xmlns:rsm="urn:un:unece:uncefact:data:SCRDMCCBDACIOMessageStructure:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:128">
+  <rsm:ExchangedDocument>
+    <ram:ID>PO-1</ram:ID>
+  </rsm:ExchangedDocument>
+</rsm:SCRDMCCBDACIOMessageStructure>

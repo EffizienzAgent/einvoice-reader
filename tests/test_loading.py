@@ -1,7 +1,7 @@
 import sys
 
 import pytest
-from conftest import fixture
+from conftest import fixture, pdf_with
 
 from einvoice_reader.errors import ReadError
 from einvoice_reader.loading import load, parse_xml
@@ -49,6 +49,10 @@ def test_encodings(name):
         (b"<a>", "NO_EMBEDDED_XML"),
         (b"<hello", "NO_EMBEDDED_XML"),
         (b'<?xml version="1.0"?><a>', "MALFORMED_XML"),
+        (
+            b'<rsm:CrossIndustryDocument xmlns:rsm="urn:ferd:CrossIndustryDocument:invoice:1p0">',
+            "MALFORMED_XML",
+        ),
     ],
 )
 def test_errors(data, code):
@@ -68,22 +72,6 @@ def test_xxe_not_resolved(tmp_path):
     except ReadError:
         return
     assert "TOPSECRET" not in "".join(root.itertext())
-
-
-def pdf_with(attachments: dict[str, bytes], encrypt: str | None = None) -> bytes:
-    import io
-
-    from pypdf import PdfWriter
-
-    writer = PdfWriter()
-    writer.add_blank_page(595, 842)
-    for name, content in attachments.items():
-        writer.add_attachment(name, content)
-    if encrypt:
-        writer.encrypt(user_password="", owner_password="owner", algorithm=encrypt)
-    buffer = io.BytesIO()
-    writer.write(buffer)
-    return buffer.getvalue()
 
 
 @pytest.mark.parametrize(
@@ -160,6 +148,23 @@ def test_bomb_without_invoice_is_422():
     with pytest.raises(ReadError) as excinfo:
         load(bomb_pdf(40, 70 * 2**20, {}))
     assert excinfo.value.code == "NO_EMBEDDED_XML"
+
+
+@pytest.mark.parametrize(
+    ("name", "fixture_name"),
+    [("ZUGFeRD-invoice.xml", "own/zugferd1.xml"), ("order-x.xml", "own/order_x.xml")],
+)
+def test_pdf_with_unsupported_e_invoice_xml_is_handed_on(name, fixture_name):
+    source = load(pdf_with({"notes.xml": b"<notes/>", name: fixture(fixture_name)}))
+    assert source.container == "PDF"
+    assert source.embedded_file_name == name
+
+
+def test_pdf_prefers_supported_invoice_over_unsupported_xml(xrechnung_cii):
+    attachments = {"ZUGFeRD-invoice.xml": fixture("own/zugferd1.xml"), "x.xml": xrechnung_cii}
+    source = load(pdf_with(attachments))
+    assert source.embedded_file_name == "x.xml"
+    assert source.warnings == []
 
 
 def test_second_invoice_xml_warns(xrechnung_cii, xrechnung_ubl):

@@ -45,7 +45,7 @@ Responses:
 |---|---|
 | `200` | Invoice read. Check `validation.valid` and `validation.isEInvoice`. An invalid but readable invoice still returns `200`. |
 | `422` | No e-invoice could be read. `error.code` is one of the values below. |
-| `400` | Malformed multipart body (`BAD_REQUEST`) |
+| `400` | Malformed multipart body or invalid query parameter (`BAD_REQUEST`) |
 | `401` | `API_KEY` is set and the `X-API-Key` header is missing or wrong |
 | `408` | Upload took longer than `READ_TIMEOUT_S` (`REQUEST_TIMEOUT`) |
 | `413` | File larger than `MAX_UPLOAD_MB` |

@@ -2,7 +2,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import fixture
+from conftest import fixture, pdf_with
 from fastapi.testclient import TestClient
 
 from einvoice_reader.api import create_app
@@ -74,6 +74,9 @@ def test_invalid_still_200(client):
         (b"<a>", "NO_EMBEDDED_XML"),
         (b'<?xml version="1.0"?><a>', "MALFORMED_XML"),
         ("own/zugferd1.xml", "UNSUPPORTED_FORMAT"),
+        ("own/order_x.xml", "UNSUPPORTED_FORMAT"),
+        (pdf_with({"ZUGFeRD-invoice.xml": fixture("own/zugferd1.xml")}), "UNSUPPORTED_FORMAT"),
+        (pdf_with({"order-x.xml": fixture("own/order_x.xml")}), "UNSUPPORTED_FORMAT"),
     ],
 )
 def test_422_codes(client, data, code):
@@ -82,6 +85,16 @@ def test_422_codes(client, data, code):
     response = post_file(client, data)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == code
+
+
+@pytest.mark.parametrize("params", [{"validate": "foo"}, {"include_xml": "maybe"}])
+def test_invalid_query_parameter_uses_error_shape(client, xrechnung_cii, params):
+    response = post_file(client, xrechnung_cii, params=params)
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] == "BAD_REQUEST"
+    assert next(iter(params)) in body["error"]["message"]
+    assert "detail" not in body
 
 
 def test_missing_file_field(client):
