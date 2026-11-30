@@ -9,12 +9,14 @@ from lxml import etree
 from pypdf import PdfReader, apply_configuration
 from pypdf.errors import PdfReadError
 
+from einvoice_reader import zugferd1
 from einvoice_reader.errors import ReadError
 
 INVOICE_ROOTS = {
     "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice": "CII",
     "{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice": "UBL-Invoice",
     "{urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2}CreditNote": "UBL-CreditNote",
+    zugferd1.ROOT: "CII",
 }
 
 E_INVOICE_NAMESPACES = (
@@ -56,6 +58,12 @@ class Source:
     embedded_file_name: str | None = None
     xmp: etree._Element | None = None
     warnings: list[str] = field(default_factory=list)
+    zugferd1: bool = False
+
+    def __post_init__(self) -> None:
+        if self.root.tag == zugferd1.ROOT:
+            self.zugferd1 = True
+            self.warnings += zugferd1.to_cii(self.root)
 
 
 def parse_xml(data: bytes) -> etree._Element:
@@ -186,7 +194,8 @@ Candidate = tuple[str, bytes, bool]
 
 
 def _find_invoice_xml(embedded: list) -> tuple[list[Candidate], list[Candidate], list[str]]:
-    """Supported invoices and other e-invoice family documents as (name, bytes, is_minimal),
+    """Supported invoices and other e-invoice family documents as (name, bytes, second_choice),
+    where MINIMUM, BASIC WL and ZUGFeRD 1.0 are second choice,
     plus the names of known invoice attachments that could not be parsed.
     Parsed trees are not kept."""
     ordered = sorted(embedded, key=lambda e: (e.name or "").lower() not in KNOWN_NAMES)
@@ -210,7 +219,8 @@ def _find_invoice_xml(embedded: list) -> tuple[list[Candidate], list[Candidate],
                 broken.append(attachment.name)
             continue
         if root.tag in INVOICE_ROOTS:
-            found.append((attachment.name, xml, _is_minimal_profile(root)))
+            second_choice = root.tag == zugferd1.ROOT or _is_minimal_profile(root)
+            found.append((attachment.name, xml, second_choice))
         elif _is_e_invoice_family(root):
             unsupported.append((attachment.name, xml, False))
         del root

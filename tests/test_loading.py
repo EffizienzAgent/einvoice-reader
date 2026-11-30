@@ -150,18 +150,14 @@ def test_bomb_without_invoice_is_422():
     assert excinfo.value.code == "NO_EMBEDDED_XML"
 
 
-@pytest.mark.parametrize(
-    ("name", "fixture_name"),
-    [("ZUGFeRD-invoice.xml", "own/zugferd1.xml"), ("order-x.xml", "own/order_x.xml")],
-)
-def test_pdf_with_unsupported_e_invoice_xml_is_handed_on(name, fixture_name):
-    source = load(pdf_with({"notes.xml": b"<notes/>", name: fixture(fixture_name)}))
+def test_pdf_with_unsupported_e_invoice_xml_is_handed_on():
+    source = load(pdf_with({"notes.xml": b"<notes/>", "order-x.xml": fixture("own/order_x.xml")}))
     assert source.container == "PDF"
-    assert source.embedded_file_name == name
+    assert source.embedded_file_name == "order-x.xml"
 
 
 def test_pdf_prefers_supported_invoice_over_unsupported_xml(xrechnung_cii):
-    attachments = {"ZUGFeRD-invoice.xml": fixture("own/zugferd1.xml"), "x.xml": xrechnung_cii}
+    attachments = {"order-x.xml": fixture("own/order_x.xml"), "x.xml": xrechnung_cii}
     source = load(pdf_with(attachments))
     assert source.embedded_file_name == "x.xml"
     assert source.warnings == []

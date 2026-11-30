@@ -5,6 +5,7 @@ from typing import Literal
 import facturx
 from lxml import etree
 
+from einvoice_reader import zugferd1
 from einvoice_reader.errors import ReadError
 from einvoice_reader.loading import E_INVOICE_NAMESPACES, INVOICE_ROOTS, Source
 
@@ -65,6 +66,11 @@ def _standard_profile_version(bt24: str | None) -> tuple[str, str | None, str | 
     return "unknown", None, None
 
 
+def is_legacy(fmt: "FormatInfo") -> bool:
+    """ZUGFeRD 1.0: read into the same model, but not EN 16931 and never validated."""
+    return fmt.standard == "ZUGFeRD" and fmt.version == "1.0"
+
+
 def facturx_options(source: Source, fmt: "FormatInfo") -> dict:
     """Explicit flavor and level for factur-x when its own BT-24 detection would fail."""
     try:
@@ -104,8 +110,11 @@ def detect(source: Source) -> FormatInfo:
     syntax = "CII" if kind == "CII" else "UBL"
     bt24 = next(iter(source.root.xpath(_BT24_PATHS[syntax])), None)
     bt24 = str(bt24) if bt24 is not None else None
-    standard, profile, version = _standard_profile_version(bt24)
-    if source.container == "PDF" and standard != "XRechnung":
+    if source.zugferd1:
+        standard, profile, version = "ZUGFeRD", zugferd1.profile(bt24), "1.0"
+    else:
+        standard, profile, version = _standard_profile_version(bt24)
+    if source.container == "PDF" and standard != "XRechnung" and not source.zugferd1:
         xmp_standard, _ = _xmp_standard_and_version(source.xmp)
         standard = xmp_standard or standard
     return FormatInfo(

@@ -28,7 +28,7 @@ It is a reusable building block for EffizienzAgent's consulting offer (self-host
 - Storing anything: the service is stateless.
 - Accounting logic (accounts, cost centres, matching to suppliers or payments) — that is the consumer's job.
 - PDF/A-3 conformance checks of the PDF container.
-- ZUGFeRD 1.0 (old namespace) and Peppol BIS-specific rules.
+- Validating ZUGFeRD 1.0 (it is read since #6, but not validated) and Peppol BIS-specific rules.
 - Hosting it ourselves as a multi-tenant SaaS.
 
 ## Anti-goals
@@ -318,3 +318,11 @@ Two audits (security, edge cases) led to these changes in the contract and behav
   - Type code 325 (proforma) maps to `other`.
   - `PARSE_TIMEOUT_S` defaults to 30.
   - With several invoice XMLs in one PDF, a full profile is preferred over MINIMUM/BASIC WL.
+
+## Update 2026-11-30: ZUGFeRD 1.0 (#6)
+
+- ZUGFeRD 1.0 (`{urn:ferd:CrossIndustryDocument:invoice:1p0}CrossIndustryDocument`) is read, as XML and inside PDFs. `UNSUPPORTED_FORMAT` no longer applies to it.
+- `zugferd1.py` renames the 1.0 tree in place to CII D16B names (root, namespaces, header/line trade containers, `ApplicablePercent`, referenced document `ID`/`IssueDateTime`); the regular CII mapping then reads it. The original XML is returned unchanged in `xml`.
+- `format`: `standard: "ZUGFeRD"`, `version: "1.0"`, profile from the guideline ID (`BASIC`, `COMFORT`, `EXTENDED`).
+- No validation (no official rules): `validation.performed: false`, `isEInvoice: false`, plus a warning.
+- In a PDF, a current invoice XML wins over a ZUGFeRD 1.0 one.
